@@ -67,6 +67,11 @@ def parse(rows):
                 if c=='SIMULATION': c='SIM'
                 if m.group(2) and c in SECTIONED: c+='-'+m.group(2).upper()
                 n=int(m.group(3))
+                # The sheet sometimes repeats a session number on a later date (PFS 7 on 13 Dec and 27 Jan).
+                # Rows run in date order, so the first one stands and the later repeat is dropped.
+                first=next((x for x in classes if x['c']==c and x['n']==n),None)
+                if first:
+                    print(f'duplicate {c} {n} on {d}, keeping {first["d"]}',file=sys.stderr); continue
                 classes.append(dict(id=f"{c.lower()}-{n}-{d}",c=c,n=n,d=d,s=st,e=en,slot=k+1)); continue
             ex=exam_of(v)
             if ex and ex['id'] not in exams: exams[ex['id']]=dict(ex,d=d,s=st,x=0,src='slot')
