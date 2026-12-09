@@ -18,7 +18,7 @@ students={r:sorted({c.split('-')[0] for c in v['c']}) for r,v in raw.items()}
 sections={r:sorted(v['c']) for r,v in raw.items()}
 links=json.load(open('links.json'))
 CLASSES=json.load(open('classes.json'))
-# Classes announced by email that the schedule sheet doesn't carry (FSA evening sessions). They survive the daily parse.
+# Classes the schedule sheet doesn't carry: the even-numbered FSA and OC evening sessions (two per night, sheet lists the first). They survive the daily parse.
 try:
     _have={(k['c'],k['n'],k['d']) for k in CLASSES}
     for k in json.load(open('extra_classes.json')):
