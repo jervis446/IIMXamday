@@ -5,6 +5,11 @@ SLOTS=[('09:00','10:15'),('10:30','11:45'),('12:00','13:15'),('14:30','15:45'),(
 # Term VI cell labels: "SPFDF A 1", "AFBD-1", "CCM01", "CMOD B3", "Simulation Sec A-1", "MMM" (Man and Machine, unnumbered)
 CLS=re.compile(r'^(SPFDF|CMOD|AFBD|AOMDM|CCM|CBAI|EOI|SCAC|BM|PSF|OC|FSA|MM|Simulation)(?:\s+Sec)?[\s-]*([AB])?[\s-]*0*(\d+)$',re.I)
 UNNUMBERED={'MMM':'MM'}
+# Man and Machine cells sometimes carry a section and number ("MMM-A1", "MMM--B1"); there is no section list,
+# so they count as plain MMM sessions in sequence like the rest.
+MMM_SEC=re.compile(r'^MMM[\s-]*[AB][\s-]*\d+$',re.I)
+# Sheet typos for a known course code, fixed before matching ("PFS 5" is Project Structuring and Financing, PSF).
+ALIASES=[(re.compile(r'^PFS\b',re.I),'PSF')]
 SECTIONED={'SPFDF','CMOD','SIM'}
 EX=re.compile(r'^(SPFDF|CMOD|AFBD|AOMDM|CCM|CBAI|EOI|SCAC|BM|PSF|OC|FSA|MM|M&M)\b[\s-]*(.*)$',re.I)
 EVENTS={'industry expert sessions':('Industry Expert Sessions',2),'batch meet':('Batch Meet @ Mumbai',4)}
@@ -45,6 +50,8 @@ def parse(rows):
         for k,(st,en) in enumerate(SLOTS):
             v=' '.join(str(r[4+k]).split())
             if not v: continue
+            for pat,code in ALIASES: v=pat.sub(code,v)
+            if MMM_SEC.match(v): v='MMM'
             ev=next((e for key,e in EVENTS.items() if v.lower().startswith(key)),None)
             if ev:
                 if not any(x['d']==d and x['t']==ev[0] for x in events):
