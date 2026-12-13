@@ -5,12 +5,12 @@ SLOTS=[('09:00','10:15'),('10:30','11:45'),('12:00','13:15'),('14:30','15:45'),(
 # Term VI cell labels: "SPFDF A 1", "AFBD-1", "CCM01", "CMOD B3", "Simulation Sec A-1", "MMM" (Man and Machine, unnumbered)
 CLS=re.compile(r'^(SPFDF|CMOD|AFBD|AOMDM|CCM|CBAI|EOI|SCAC|BM|PSF|OC|FSA|MM|Simulation)(?:\s+Sec)?[\s-]*([AB])?[\s-]*0*(\d+)$',re.I)
 UNNUMBERED={'MMM':'MM'}
-# Man and Machine cells sometimes carry a section and number ("MMM-A1", "MMM--B1"); there is no section list,
-# so they count as plain MMM sessions in sequence like the rest.
-MMM_SEC=re.compile(r'^MMM[\s-]*[AB][\s-]*\d+$',re.I)
+# Man and Machine cells sometimes carry a section and number ("MMM-A1", "MMM--B1"). Those become MM-A / MM-B
+# classes, seen only by that section. Plain "MMM" cells name no section, so they stay MM for both sections.
+MMM_SEC=re.compile(r'^MMM[\s-]*([AB])[\s-]*(\d+)$',re.I)
 # Sheet typos for a known course code, fixed before matching ("PFS 5" is Project Structuring and Financing, PSF).
 ALIASES=[(re.compile(r'^PFS\b',re.I),'PSF')]
-SECTIONED={'SPFDF','CMOD','SIM'}
+SECTIONED={'SPFDF','CMOD','SIM','MM'}
 EX=re.compile(r'^(SPFDF|CMOD|AFBD|AOMDM|CCM|CBAI|EOI|SCAC|BM|PSF|OC|FSA|MM|M&M)\b[\s-]*(.*)$',re.I)
 EVENTS={'industry expert sessions':('Industry Expert Sessions',2),'batch meet':('Batch Meet @ Mumbai',4)}
 def norm_date(v):
@@ -51,7 +51,7 @@ def parse(rows):
             v=' '.join(str(r[4+k]).split())
             if not v: continue
             for pat,code in ALIASES: v=pat.sub(code,v)
-            if MMM_SEC.match(v): v='MMM'
+            v=MMM_SEC.sub(lambda m:f'MM {m.group(1)} {m.group(2)}',v)
             ev=next((e for key,e in EVENTS.items() if v.lower().startswith(key)),None)
             if ev:
                 if not any(x['d']==d and x['t']==ev[0] for x in events):
@@ -92,6 +92,11 @@ def parse(rows):
     except FileNotFoundError: pass
     ex=sorted(exams.values(),key=lambda e:(e['d'],e['s']))
     for e in ex: e.pop('src',None)
+    # Plain MMM sessions continue the numbering after the highest sectioned Man and Machine session.
+    off=max((k['n'] for k in classes if k['c'] in ('MM-A','MM-B')),default=0)
+    for k in classes:
+        if k['c']=='MM':
+            k['n']+=off; k['id']=f"mm-{k['n']}-{k['d']}-{k['slot']}"
     return classes,ex,events
 if __name__=='__main__':
     src=sys.argv[1] if len(sys.argv)>1 else '../data/schedule.json'
